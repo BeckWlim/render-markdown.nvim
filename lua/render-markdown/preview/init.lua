@@ -790,8 +790,7 @@ local function edit_source(session, keys)
     end
     local position =
         clamp_source_position(session.source, navigation_position(session) or source_position(session))
-    session.resume_interaction = true
-    -- Suppress automatic preview entry while restoring the source. Native keys
+    -- Keep source selected until an explicit preview command. Native keys
     -- then own counts, registers, motions, repeat, and the source undo history.
     vim.b[session.source].markdown_preview_disabled = true
     if selection then
@@ -820,15 +819,11 @@ local function edit_source(session, keys)
             vim.cmd('normal! $')
         end
     end
-    vim.b[session.source].markdown_preview_disabled = false
     vim.api.nvim_feedkeys(
         vim.keycode('"' .. register .. count .. keys),
         'ni',
         false
     )
-    -- Also return after a native command that makes no change (for example x on
-    -- an empty line). Pending operators and Insert mode remain in the source.
-    schedule_preview(session.source, session.window)
 end
 
 local function setup_navigation(buffer)
@@ -885,7 +880,7 @@ function M.open(source)
         return existing.buffer
     end
     if existing then
-        existing.resume_interaction = nil
+        vim.b[source].markdown_preview_disabled = false
         local source_cursor = vim.api.nvim_win_get_cursor(window)
         existing.source_view = vim.fn.winsaveview()
         for _, name in ipairs(window_option_names) do
@@ -1349,9 +1344,9 @@ function M.end_interaction(lease, cancelled)
     end
     if lease.target == 'source' and buffer == session.source then
         local mode = vim.api.nvim_get_mode().mode
-        if mode ~= 'n' then
-            -- Native pending operators/Insert/Visual own the source until done.
-            session.resume_interaction = true
+        if changed or mode ~= 'n' then
+            -- Edits and native selections keep source selected until explicitly rendered.
+            vim.b[session.source].markdown_preview_disabled = true
             return
         end
         local position = cancelled and not changed and not lease.keep_cursor and lease.position
@@ -1544,24 +1539,15 @@ function M.setup(config)
         if vim.api.nvim_get_mode().mode ~= 'n' then
             return
         end
-        local owner = sessions[buffer] and sessions[buffer][window]
-        local resume = owner and owner.resume_interaction
-        if vim.b[buffer].markdown_preview_disabled or (not options.auto_open and not resume) then
+        if vim.b[buffer].markdown_preview_disabled or not options.auto_open then
             return
         end
-        if resume then owner.resume_interaction = nil end
         schedule_preview(buffer, window)
     end
     vim.api.nvim_create_autocmd({ 'FileType', 'BufWinEnter', 'WinEnter', 'TextChanged' }, {
         group = group,
         callback = render_when_normal,
         desc = 'Show Markdown preview in explicitly approved contexts',
-    })
-    vim.api.nvim_create_autocmd('ModeChanged', {
-        group = group,
-        pattern = '*:n',
-        callback = render_when_normal,
-        desc = 'Return to rendered Markdown after a quick edit',
     })
     -- Native checktime skips hidden source buffers unless named explicitly.
     vim.api.nvim_create_autocmd(

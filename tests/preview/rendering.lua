@@ -46,6 +46,9 @@ assert(
 )
 vim.api.nvim_win_set_cursor(window, { 82, 0 })
 vim.api.nvim_feedkeys(vim.keycode('iZ<Esc>'), 'xt', false)
+vim.wait(20)
+assert(vim.api.nvim_get_current_buf() == source, 'Edit automatically reopened preview')
+preview.toggle()
 assert(vim.wait(200, function()
     return vim.api.nvim_win_get_buf(window) == display
 end, 1), 'Quick edit did not return to its preview')
@@ -82,6 +85,9 @@ assert(
 local saved_lines = vim.fn.readfile(filename)
 vim.api.nvim_win_set_cursor(window, { 82, 0 })
 vim.api.nvim_feedkeys(vim.keycode('iUnsaved <Esc>'), 'xt', false)
+vim.wait(20)
+assert(vim.api.nvim_get_current_buf() == source, 'Edit automatically reopened preview')
+preview.toggle()
 assert(vim.wait(500, function()
     return vim.api.nvim_get_current_buf() == display
         and vim.api.nvim_buf_get_lines(source, 81, 82, false)[1] == 'Unsaved Zprose'

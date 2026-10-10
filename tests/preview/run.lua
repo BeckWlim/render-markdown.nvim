@@ -15,6 +15,7 @@ for _, path in ipairs({
     'tests/preview/quit.lua',
     'tests/preview/preview.lua',
     'tests/preview/editing.lua',
+    'tests/preview/manual.lua',
     'tests/preview/api.lua',
     'tests/preview/rendering.lua',
     'tests/preview/refresh.lua',

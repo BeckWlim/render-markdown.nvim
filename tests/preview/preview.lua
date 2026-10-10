@@ -193,11 +193,14 @@ preview.toggle()
 local quick_edit_preview = vim.api.nvim_get_current_buf()
 vim.api.nvim_win_set_cursor(window, { target_row, target_column })
 vim.api.nvim_feedkeys(vim.keycode('iEDIT<Esc>'), 'xt', false)
+vim.wait(20)
+assert(vim.api.nvim_get_current_buf() == source, 'Leaving Insert mode reopened preview')
+preview.toggle()
 assert(
     vim.wait(200, function()
         return vim.b.markdown_preview_source == source
     end, 5),
-    'Leaving Insert mode did not automatically restore the rendered preview'
+    'Explicit render did not restore the rendered preview'
 )
 assert(
     vim.api.nvim_get_current_buf() == quick_edit_preview,
@@ -225,7 +228,7 @@ assert(
 local _, edited_position = preview.source_location(window)
 assert(
     edited_position and edited_position[1] == source_target[1],
-    'Automatic preview lost the edited source row'
+    'Explicit preview lost the edited source row'
 )
 require('render-markdown').preview()
 vim.api.nvim_feedkeys(vim.keycode('iRAW<Esc>'), 'xt', false)

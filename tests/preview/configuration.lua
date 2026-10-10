@@ -135,6 +135,9 @@ assert(vim.deep_equal(vim.api.nvim_win_get_cursor(window), { 1, hidden }),
 renderer.preview()
 display = vim.api.nvim_get_current_buf()
 vim.api.nvim_feedkeys(vim.keycode('iZ<Esc>'), 'xt', false)
+vim.wait(20)
+assert(vim.api.nvim_get_current_buf() == source, 'Native edit automatically reopened preview')
+renderer.preview()
 assert(vim.wait(300, function() return vim.api.nvim_get_current_buf() == display end, 5),
     'Native edit fallback did not restore preview')
 assert(vim.api.nvim_buf_get_lines(source, 0, 1, false)[1] == line:sub(1, hidden) .. 'Z' .. line:sub(hidden + 1),

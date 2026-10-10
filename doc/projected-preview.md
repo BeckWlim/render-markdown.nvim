@@ -113,8 +113,10 @@ Block edits work on unchanged prose; selections crossing generated table or diag
 Visual text objects, endpoint motions, and yanks retain their native preview behavior.
 Background refreshes wait until Visual mode ends. If the source changes meanwhile, the edit asks you to leave Visual mode and select again against the refreshed text.
 
-Returning to Normal mode restores preview after a quick edit; explicitly selected
-source stays raw.
+Editing keeps source selected, including after Escape, a cancelled operator, or an edit
+that makes no change. Render it again explicitly with `:RenderMarkdown preview` (or a
+host preview mapping). Native source selections also stay in source after completion;
+read-only synchronous navigation still restores the preview.
 `:write`, `:update`, undo, and redo target the original buffer. Native write hooks, readonly and external-change checks, encoding, and forced writes remain in effect.
 
 Buffer switches preserve jump history. Hidden previews survive navigation and quick edits.

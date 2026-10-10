@@ -20,11 +20,14 @@ local function open_source(lines)
 end
 
 local function wait_preview(source, buffer)
+    vim.wait(20)
+    assert(vim.api.nvim_get_current_buf() == source, 'Edit automatically reopened preview')
+    preview.toggle()
     assert(
         vim.wait(300, function()
             return vim.api.nvim_get_current_buf() == buffer
         end, 5),
-        'Edit did not restore the retained preview'
+        'Manual render did not restore the retained preview'
     )
     assert(
         vim.b[buffer].markdown_preview_source == source
