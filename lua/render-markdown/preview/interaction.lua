@@ -53,16 +53,28 @@ local active = {}
 local projection = require('render-markdown.preview.projection')
 local function pack(...) return { n = select('#', ...), ... } end
 
+-- A LanguageTree may contain thousands of separate Markdown inline trees.
+-- Asking it to scan every region again for each tree makes point queries quadratic.
+---@param root TSNode
+---@param position integer[]
+---@return boolean
+local function contains_position(root, position)
+    local first_row, first_col, last_row, last_col = root:range()
+    local row, column = position[1] - 1, position[2]
+    return (row > first_row or (row == first_row and column >= first_col))
+        and (row < last_row or (row == last_row and column <= last_col))
+end
+
 local function link_at(buffer, position)
     local ok, parser = pcall(vim.treesitter.get_parser, buffer, 'markdown')
     if not ok or not parser then
         return
     end
-    parser:parse(true)
+    parser:parse({ position[1] - 1, position[1] })
     local result
     local point = { position[1] - 1, position[2], position[1] - 1, position[2] }
-    parser:for_each_tree(function(tree, language_tree)
-        if result or not language_tree:contains(point) then
+    parser:for_each_tree(function(tree)
+        if result or not contains_position(tree:root(), position) then
             return
         end
         local node = tree:root():named_descendant_for_range(unpack(point))
@@ -120,8 +132,8 @@ local function node_ranges(context)
     parser:parse(true)
     local result, seen = {}, {}
     local position = context.position
-    parser:for_each_tree(function(tree, language_tree)
-        if not tree or not language_tree:contains({ position[1] - 1, position[2], position[1] - 1, position[2] }) then
+    parser:for_each_tree(function(tree)
+        if not tree or not contains_position(tree:root(), position) then
             return
         end
         local node = tree:root():named_descendant_for_range(position[1] - 1, position[2], position[1] - 1, position[2])

@@ -70,21 +70,42 @@ end
 -- Only visible content/styling participates in buffer patches. Source maps are
 -- replaced separately, so an insertion above an object does not repaint it.
 function M.changed_ranges(previous_rows, next_rows)
-    local function signatures(rows)
+    local function equal(left, right)
+        return left == right or ((left.identity == true) == (right.identity == true)
+            and vim.deep_equal(left.chunks, right.chunks))
+    end
+    local prefix = 0
+    local common = math.min(#previous_rows, #next_rows)
+    while prefix < common and equal(previous_rows[prefix + 1], next_rows[prefix + 1]) do
+        prefix = prefix + 1
+    end
+    local previous_end, next_end = #previous_rows, #next_rows
+    while previous_end > prefix and next_end > prefix
+        and equal(previous_rows[previous_end], next_rows[next_end]) do
+        previous_end = previous_end - 1
+        next_end = next_end - 1
+    end
+    if previous_end == prefix or next_end == prefix then
+        if previous_end == next_end then return {} end
+        return { { old_start = prefix, old_count = previous_end - prefix,
+            new_start = prefix, new_count = next_end - prefix } }
+    end
+    local function signatures(rows, last)
         local lines = {}
-        for index, row in ipairs(rows) do
-            lines[index] = vim.json.encode({ row.chunks, row.identity == true })
+        for index = prefix + 1, last do
+            local row = rows[index]
+            lines[#lines + 1] = vim.json.encode({ row.chunks, row.identity == true })
         end
         return #lines > 0 and table.concat(lines, '\n') .. '\n' or ''
     end
     local ranges = {}
-    vim.text.diff(signatures(previous_rows), signatures(next_rows), {
+    vim.text.diff(signatures(previous_rows, previous_end), signatures(next_rows, next_end), {
         algorithm = 'histogram',
         on_hunk = function(old_start, old_count, new_start, new_count)
             ranges[#ranges + 1] = {
-                old_start = old_count == 0 and old_start or old_start - 1,
+                old_start = prefix + (old_count == 0 and old_start or old_start - 1),
                 old_count = old_count,
-                new_start = new_count == 0 and new_start or new_start - 1,
+                new_start = prefix + (new_count == 0 and new_start or new_start - 1),
                 new_count = new_count,
             }
         end,

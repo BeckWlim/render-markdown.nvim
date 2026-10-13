@@ -22,6 +22,16 @@ vim.api.nvim_exec_autocmds('WinEnter', { buffer = source })
 assert(vim.wait(200, function() return preview.get(vim.api.nvim_win_get_buf(first)) == source end, 5),
     'Approved context did not automatically open')
 local display = vim.api.nvim_win_get_buf(first)
+-- Inline callbacks from the earlier context must not decorate editable source.
+vim.api.nvim_feedkeys(vim.keycode('iX<Esc>'), 'xt', false)
+vim.api.nvim_exec_autocmds('CursorMoved', { buffer = source })
+vim.wait(30)
+assert(vim.api.nvim_get_current_buf() == source, 'Editing reopened the projection')
+local namespace = require('render-markdown.core.ui').ns
+assert(#vim.api.nvim_buf_get_extmarks(source, namespace, 0, -1, {}) == 0,
+    'Previously attached inline renderer decorated projected source after editing')
+renderer.preview()
+assert(vim.api.nvim_get_current_buf() == display, 'Manual preview failed after raw source editing')
 vim.cmd.vsplit()
 local second = vim.api.nvim_get_current_win()
 vim.w[second].render_markdown_preview = false

@@ -58,6 +58,7 @@ local function append_display_characters(target, text, styles, source_start)
                 source_end = source_start + next_byte - 1 + source_width,
                 source_start = source_start + next_byte - 1,
                 text = character_text,
+                width = display_width(character_text),
             }
         end
         next_byte = next_byte + source_width
@@ -145,7 +146,7 @@ local function cell_display_characters(raw_text)
                     'force',
                     {},
                     source_character,
-                    { text = ' ' }
+                    { text = ' ', width = 1 }
                 )
             end
         else
@@ -162,7 +163,7 @@ end
 local function characters_width(characters)
     local width = 0
     for _, character in ipairs(characters) do
-        width = width + display_width(character.text)
+        width = width + character.width
     end
     return width
 end
@@ -191,7 +192,7 @@ local function split_character_prefix(characters, maximum_width)
     local suffix = {}
     local prefix_width = 0
     for character_index, character in ipairs(characters) do
-        local character_width = display_width(character.text)
+        local character_width = character.width
         if prefix_width + character_width <= maximum_width or #prefix == 0 then
             prefix[#prefix + 1] = character
             prefix_width = prefix_width + character_width
@@ -202,7 +203,7 @@ local function split_character_prefix(characters, maximum_width)
             break
         end
     end
-    return prefix, suffix
+    return prefix, suffix, prefix_width
 end
 
 local function wrap_cell_characters(text, width)
@@ -214,12 +215,14 @@ local function wrap_cell_characters(text, width)
 
     local wrapped_lines = {}
     local current_line = {}
+    local current_line_width = 0
     for _, source_word in ipairs(character_words(display_characters)) do
         local remaining_word = source_word
+        local remaining_word_width = characters_width(source_word)
         local separator_width = #current_line > 0 and 1 or 0
-        local candidate_width = characters_width(current_line)
+        local candidate_width = current_line_width
             + separator_width
-            + characters_width(remaining_word)
+            + remaining_word_width
         if candidate_width <= cell_width then
             if separator_width > 0 then
                 local preceding_character = current_line[#current_line]
@@ -233,21 +236,26 @@ local function wrap_cell_characters(text, width)
                     source_end = following_character.source_start,
                     source_start = preceding_character.source_end,
                     text = ' ',
+                    width = 1,
                 }
             end
             vim.list_extend(current_line, remaining_word)
+            current_line_width = candidate_width
         else
             if #current_line > 0 then
                 wrapped_lines[#wrapped_lines + 1] = current_line
                 current_line = {}
+                current_line_width = 0
             end
-            while characters_width(remaining_word) > cell_width do
-                local word_prefix, word_suffix =
+            while remaining_word_width > cell_width do
+                local word_prefix, word_suffix, prefix_width =
                     split_character_prefix(remaining_word, cell_width)
                 wrapped_lines[#wrapped_lines + 1] = word_prefix
                 remaining_word = word_suffix
+                remaining_word_width = remaining_word_width - prefix_width
             end
             current_line = remaining_word
+            current_line_width = remaining_word_width
         end
     end
     if #current_line > 0 then

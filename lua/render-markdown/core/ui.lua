@@ -49,7 +49,7 @@ end
 ---@param force boolean
 function M.update(buf, win, event, force)
     log.buf('info', 'Update', buf, event, ('force %s'):format(force))
-    M.updater.new(buf, win, force):start()
+    M.updater.new(buf, win, force):start(event == 'PreviewCommit')
 end
 
 ---@class render.md.ui.Updater
@@ -76,8 +76,15 @@ function Updater.new(buf, win, force)
     return self
 end
 
-function Updater:start()
+---@param immediate? boolean
+function Updater:start(immediate)
     if not env.valid(self.buf, self.win) then
+        return
+    end
+    if immediate then
+        -- Projection has already parsed and restored the frame. Publish its
+        -- decorations before yielding, so the UI cannot paint raw punctuation.
+        self:run()
         return
     end
     self.decorator:schedule(
@@ -104,7 +111,11 @@ function Updater:run()
         return
     end
     self.mode = env.mode.get() -- mode is only available after this point
-    local render = self.config.enabled
+    -- A buffer may have attached before its window opted into projected preview.
+    -- Recheck at render time so its source stays raw after native editing.
+    local projected_source = require('render-markdown.preview').allowed(self.buf, self.win)
+    local render = not projected_source
+        and self.config.enabled
         and self.config.resolved:render(self.mode)
         and env.win.view(self.win).leftcol == 0
         and (self.config.render.diff or not env.win.get(self.win, 'diff'))

@@ -39,6 +39,7 @@ end
 local window_option_names = {
     'number',
     'relativenumber',
+    'numberwidth',
     'signcolumn',
     'foldcolumn',
     'foldenable',
@@ -71,6 +72,11 @@ local function preview_options(session)
     vim.wo[window].foldmethod = 'manual'
     vim.wo[window].number = session.source_options.number
     vim.wo[window].relativenumber = session.source_options.relativenumber
+    -- Reserve the source's number gutter before measuring the empty preview.
+    -- Otherwise its first populated frame changes textoff and lays out every
+    -- table and diagram again at a different width.
+    vim.wo[window].numberwidth = math.max(session.source_options.numberwidth,
+        #tostring(vim.api.nvim_buf_line_count(session.source)) + 2)
     vim.wo[window].signcolumn = 'no'
     vim.wo[window].foldcolumn = '0'
     vim.wo[window].foldenable = false
@@ -522,11 +528,11 @@ end
 -- Projection text and ordinary Markdown decorations belong to one frame.
 -- Rebuild through the existing renderer after the caller restores its cursor,
 -- without depending on a later editor event to notice programmatic line edits.
-local function schedule_decorations(session)
+local function schedule_decorations(session, immediate)
     local request = {}
     local generation = session.generation
     session.decoration_request = request
-    vim.schedule(function()
+    local function render()
         if session.decoration_request ~= request then
             return
         end
@@ -537,7 +543,8 @@ local function schedule_decorations(session)
                 session.buffer, session.window, 'PreviewCommit', true
             )
         end
-    end)
+    end
+    if immediate then render() else vim.schedule(render) end
 end
 
 local function refresh_session(session)
@@ -652,7 +659,7 @@ local function refresh_session(session)
     if session.navigation then remember_navigation(session, previous_position) end
     remember_source_position(session)
     highlight_cursor(session)
-    schedule_decorations(session)
+    schedule_decorations(session, true)
     dispatch()
 end
 
@@ -1220,6 +1227,8 @@ function M.open(source)
         pattern = tostring(window),
         callback = close_preview,
     })
+    vim.api.nvim_buf_set_lines(buffer, 0, -1, false, { 'Rendering Markdown…' })
+    vim.cmd('redraw')
     M.refresh(source)
     vim.bo[buffer].filetype = 'markdown'
     pcall(start_prose_highlighter, buffer)
@@ -1230,6 +1239,7 @@ function M.open(source)
     remember_navigation(session, source_cursor)
     remember_source_position(session)
     highlight_cursor(session)
+    schedule_decorations(session, true)
     return buffer
 end
 

@@ -63,6 +63,7 @@ changed-row intervals, refresh subscriptions, and deferred work dispatch.
 `preview/table.lua` owns table discovery, width allocation, independent cell wrapping,
 and byte spans. It has no window, editing, or process lifecycle. Rendered content is
 cached separately from its source position so moving an object can reuse its layout.
+Cell wrapping measures each character once and carries word/line widths through wrapping.
 
 This is separate from the existing custom-handler contract: custom handlers continue
 to return extmarks for upstream's renderer. Projection providers return real text
@@ -92,10 +93,16 @@ configuration, and custom-handler dispatch. Projected buffers participate in the
 existing source lookup and `overrides.preview` configuration path. Table decorations
 are disabled only in projected buffers that already contain generated tables.
 
+Preview entry shows a loading frame before synchronous table layout. Its number gutter reserves
+one extra digit beyond the source line count for wrapped rows, avoiding a second layout as
+ordinary previews fill. The gutter is restored on returning to source. Cursor-to-source point
+queries inspect individual parse-tree bounds rather than repeatedly scanning every sibling region.
+Frame comparison trims unchanged prefixes and suffixes before serializing rows for a diff.
+
 Each frame commit invalidates ordinary Markdown decorations before replacing
-text and parse regions, then requests their rebuild through the existing renderer
-after cursor restoration. The deferred request belongs to the current session and
-generation; superseded or retired views cannot publish it. Saves also request a
+text and parse regions, then rebuilds through the existing renderer after cursor restoration,
+before yielding to the next UI frame. Deferred save/no-change requests belong to the current
+session and generation; superseded or retired views cannot publish them. Saves also request a
 rebuild, so language labels do not depend on a later cursor or text-change event.
 Before every preview highlighter start, the renderer reapplies configured query
 adjustments to the current Markdown query. Lazy-loading another plugin can replace

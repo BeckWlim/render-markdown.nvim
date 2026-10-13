@@ -31,7 +31,7 @@ assert(
     vim.api.nvim_get_current_buf() == source,
     'Disabled preview opened automatically'
 )
-local custom_calls = 0
+local custom_buffers = {}
 renderer.setup({
     preview = { condition = function() return true end,
         enabled = true,
@@ -41,8 +41,8 @@ renderer.setup({
     custom_handlers = {
         markdown = {
             extends = true,
-            parse = function()
-                custom_calls = custom_calls + 1
+            parse = function(context)
+                custom_buffers[context.buf] = true
                 return {}
             end,
         },
@@ -98,7 +98,9 @@ assert(
     'Projected preview lost source lookup'
 )
 renderer.render({ buf = projected })
-assert(custom_calls > 0, 'Projection bypassed upstream custom handlers')
+assert(vim.wait(300, function() return custom_buffers[projected] == true end, 5),
+    'Projection bypassed upstream custom handlers')
+assert(not custom_buffers[source], 'Inline handlers rendered editable preview source')
 local mapped_buffer = renderer.source_location()
 assert(mapped_buffer == source, 'Public source mapping did not resolve preview')
 local destination =
