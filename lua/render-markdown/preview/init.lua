@@ -1165,13 +1165,26 @@ function M.open(source)
             schedule_refresh(session)
         end,
     })
-    vim.api.nvim_create_autocmd('BufModifiedSet', {
-        group = session.group,
-        buffer = source,
-        callback = function()
-            sync_modified(session)
-        end,
-    })
+    if vim.fn.exists('##BufModifiedSet') == 1 then
+        vim.api.nvim_create_autocmd('BufModifiedSet', {
+            group = session.group,
+            buffer = source,
+            callback = function()
+                sync_modified(session)
+            end,
+        })
+    else
+        -- Since 0.13, OptionSet runs in the changed buffer with <abuf> unset.
+        vim.api.nvim_create_autocmd('OptionSet', {
+            group = session.group,
+            pattern = 'modified',
+            callback = function()
+                if vim.api.nvim_get_current_buf() == source then
+                    sync_modified(session)
+                end
+            end,
+        })
+    end
     vim.api.nvim_create_autocmd('CursorMoved', {
         group = session.group,
         buffer = buffer,

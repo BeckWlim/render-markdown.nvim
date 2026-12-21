@@ -26,6 +26,20 @@ local function change(text)
 end
 deliver()
 deliver()
+-- Changing only 'modified' does not trigger a text refresh.
+local function set_modified(value)
+    vim.api.nvim_buf_call(source, function()
+        vim.bo[source].modified = value
+        if vim.fn.exists('##BufModifiedSet') == 1 then
+            vim.api.nvim_exec_autocmds('BufModifiedSet', { buffer = source })
+        else
+            vim.api.nvim_exec_autocmds('OptionSet', { pattern = 'modified' })
+        end
+    end)
+    assert(vim.bo[display].modified == value, 'Preview lost the source modified flag')
+end
+set_modified(false)
+set_modified(true)
 change('first notification')
 change('latest unsaved notification')
 deliver()

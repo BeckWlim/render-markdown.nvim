@@ -113,7 +113,8 @@ function Updater:run()
     self.mode = env.mode.get() -- mode is only available after this point
     -- A buffer may have attached before its window opted into projected preview.
     -- Recheck at render time so its source stays raw after native editing.
-    local projected_source = require('render-markdown.preview').allowed(self.buf, self.win)
+    local projected_source =
+        require('render-markdown.preview').allowed(self.buf, self.win)
     local render = not projected_source
         and self.config.enabled
         and self.config.resolved:render(self.mode)
